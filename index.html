@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Weather Monitoring Dashboard</title>
+<style>
+:root{
+  --ink:#1d2340; --muted:#6b7392; --line:#e6eaf3; --card:#ffffff; --bg:#f4f6fb;
+  --temp:#ff6b3d; --hum:#14a3c7; --press:#7a5af8; --ok:#12b76a; --warn:#f79009; --bad:#f04438;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,"Liberation Sans",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;color:var(--ink);font-size:15px;line-height:1.45;min-height:100vh;
+  background:
+    radial-gradient(1100px 520px at 0% -8%, #ffe6da 0, transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, #d9f4fa 0, transparent 55%),
+    var(--bg);
+}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 56px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0;position:relative;
+  box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 26px rgba(29,35,64,.06);
+  animation:rise .55s cubic-bezier(.2,.7,.2,1) both;
+}
+.card:nth-child(2){animation-delay:.05s}.card:nth-child(3){animation-delay:.1s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+header.top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#ff8a4c,#14a3c7);box-shadow:0 8px 20px rgba(20,163,199,.25);flex:none}
+.logo svg{width:28px;height:28px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0;line-height:1.15}
+.sub{color:var(--muted);margin:4px 0 0;font-size:14px}
+.devby{display:flex;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+.devby .lbl{text-transform:uppercase;letter-spacing:.12em;font-size:10.5px;font-weight:600;margin-right:12px}
+.devby .n{color:var(--ink);font-weight:600;padding:0 10px;border-left:1px solid var(--line);line-height:1.2}
+.devby .lbl + .n{padding-left:0;border-left:0}
+.toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.meta{display:flex;gap:18px;color:var(--muted);font-size:12.5px}
+.meta b{display:block;color:var(--ink);font-weight:650;font-size:15px;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--muted)}
+.pill i{width:9px;height:9px;border-radius:50%;background:#98a2b3}
+.pill[data-state=ok]{color:#067647}
+.pill[data-state=ok] i{background:var(--ok);animation:pulse 2s infinite}
+.pill[data-state=loading] i,.pill[data-state=stale] i{background:var(--warn)}
+.pill[data-state=stale]{color:#92400e}
+.pill[data-state=error]{color:#b42318}
+.pill[data-state=error] i{background:var(--bad)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(18,183,106,.5)}70%{box-shadow:0 0 0 8px rgba(18,183,106,0)}100%{box-shadow:0 0 0 0 rgba(18,183,106,0)}}
+.btn{border:0;border-radius:12px;padding:10px 16px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;font-family:inherit;cursor:pointer;transition:transform .15s,background .2s}
+.btn:hover{background:#2e3766}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.6;cursor:default}
+details.cfg{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:16px}
+details.cfg summary{cursor:pointer;font-weight:600;list-style:none}
+details.cfg summary::-webkit-details-marker{display:none}
+details.cfg summary::after{content:"Show";float:right;color:var(--muted);font-weight:500;font-size:13px}
+details.cfg[open] summary::after{content:"Hide"}
+.cfg-body{margin-top:14px;display:grid;gap:12px}
+.cfg-row{display:flex;gap:10px;flex-wrap:wrap}
+.cfg input{flex:1;min-width:260px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);font-size:14px;font-family:inherit;color:var(--ink);background:#fbfcfe}
+.cfg input:focus{outline:2px solid #b9e7f2;border-color:#14a3c7}
+.cfg p{margin:0;color:var(--muted);font-size:13px}
+pre.fmt{margin:0;background:#f4f7fb;border-radius:12px;padding:12px 14px;font-size:12.5px;overflow:auto;color:#33405f}
+.rangebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px}
+.rangebar>span{color:var(--muted);font-size:13px;font-weight:600}
+.seg{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-family:inherit;font-weight:600;font-size:13px;cursor:pointer;color:var(--muted);transition:background .2s,color .2s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.rangeinfo{color:var(--muted);font-size:13px;margin-left:auto}
+.notice{border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:14px;background:#fff7ed;border:1px solid #fed7aa;color:#9a4a0a}
+.notice[data-kind=error]{background:#fef3f2;border-color:#fecdca;color:#b42318}
+.notice[data-kind=info]{background:#eef8fb;border-color:#bfe7f1;color:#0b5d74}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-bottom:18px}
+.kpi{--c:#ff6b3d;--tint:#fff1ea}
+.kpi.hum{--c:#14a3c7;--tint:#e8f8fb}
+.kpi.press{--c:#7a5af8;--tint:#f0ecff}
+.kpi .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--c);color:#fff;box-shadow:0 6px 16px rgba(29,35,64,.12)}
+.ico svg{width:22px;height:22px}
+.kpi .label{color:var(--muted);font-weight:600;font-size:14px}
+.kpi .val{font-size:54px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:20px 0 10px;font-variant-numeric:tabular-nums}
+.kpi .val small{font-size:20px;font-weight:600;color:var(--muted);margin-left:5px;letter-spacing:0}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--tint);color:var(--c)}
+.chip svg{width:14px;height:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)}
+.stats div{font-size:12px;color:var(--muted)}
+.stats b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:650}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-bottom:18px}
+.gauge .head{margin-bottom:0}
+.gbox{position:relative;height:200px;margin-top:4px}
+.gbox canvas,.chart-box canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gval{position:absolute;left:0;right:0;bottom:6px;text-align:center}
+.gval b{font-size:34px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.gval span{color:var(--muted);font-size:14px;margin-left:3px}
+.gends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 10%;margin-top:4px}
+.charts{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px}
+.s8{grid-column:span 8}.s4{grid-column:span 4}.s6{grid-column:span 6}
+.card h2{font-size:16px;margin:0;font-weight:650}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.head p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.legend{display:flex;gap:8px;flex-wrap:wrap}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-family:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:opacity .2s}
+.legend button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.legend button[aria-pressed=false]{opacity:.45}
+.chart-box{position:relative;height:300px}
+.wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(255,255,255,.94);border-radius:14px;gap:6px;padding:20px;z-index:2}
+.wait svg{width:38px;height:38px;color:#98a2b3}
+.wait b{font-size:15px}
+.wait small{color:var(--muted);font-size:13px;max-width:320px}
+.kpi .waitline{color:var(--muted);font-size:14px;margin-top:20px;min-height:54px;display:flex;align-items:center}
+footer{margin-top:22px;color:var(--muted);font-size:12.5px;text-align:center}
+@media (max-width:980px){.s8,.s4,.s6{grid-column:1/-1}}
+@media (max-width:600px){
+  .wrap{padding:18px 14px 40px}
+  h1{font-size:22px}
+  .kpi .val{font-size:44px}
+  .meta{gap:12px;flex-wrap:wrap}
+  .rangeinfo{margin-left:0;width:100%}
+  .chart-box{height:260px}
+  .stats b{font-size:15px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.9 4.9l1.4 1.4M2 12h2M19.7 6.3l-1.4 1.4"/><circle cx="12" cy="12" r="4.2"/><path d="M17.5 19H9a5 5 0 1 1 .9-9.9A6 6 0 0 1 22 13.5 3.5 3.5 0 0 1 17.5 19z" fill="#fff" fill-opacity=".92" stroke="#fff"/></svg>
+      </div>
+      <div>
+        <h1>Smart Weather Monitoring Dashboard</h1>
+        <p class="sub">Raspberry Pi Pico · BME280 sensor · Physics project</p>
+        <div class="devby" aria-label="Developed by">
+          <span class="lbl">Developed by</span>
+          <span class="n">Ayiesah</span><span class="n">Arieaqah</span><span class="n">Fatin</span>
+        </div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span id="status" class="pill" data-state="loading"><i></i><span>Connecting…</span></span>
+      <div class="meta">
+        <span>Latest reading<b id="latestTs">—</b></span>
+        <span>Total readings<b id="total">0</b></span>
+        <span>Next update<b id="countdown">—</b></span>
+      </div>
+      <button id="refresh" class="btn" type="button">Refresh now</button>
+    </div>
+  </header>
+
+  <details id="cfg" class="cfg">
+    <summary>Sensor data source</summary>
+    <div class="cfg-body">
+      <p>This dashboard reads <b>./weather_data.json</b> from the same folder as this page, on load and then every 60 seconds. Nothing is simulated: until that file is available, the dashboard shows “Waiting for sensor data”.</p>
+      <div class="cfg-row">
+        <input id="endpoint" type="text" placeholder="./weather_data.json" autocomplete="off">
+        <button id="saveEndpoint" class="btn" type="button">Save and connect</button>
+      </div>
+      <p>To view it, run <b>py -m http.server 8000 --bind 127.0.0.1</b> in this folder and open <b>http://127.0.0.1:8000/dashboard.html</b>. Opening the file directly from disk will not let it read the data.</p>
+      <p>Expected JSON: an array of readings (or an object with a <code>readings</code> array), each with these fields:</p>
+      <pre class="fmt">[
+  {"Timestamp": "2026-12-25 05:38:00", "Temperature (C)": 27.4, "Pressure (hPa)": 1008.2, "Humidity (%)": 78.1}
+]</pre>
+    </div>
+  </details>
+
+  <div class="rangebar">
+    <span>Time range</span>
+    <div class="seg" role="group" aria-label="Time range">
+      <button type="button" data-range="1h">1 hour</button>
+      <button type="button" data-range="6h">6 hours</button>
+      <button type="button" data-range="24h" aria-pressed="true">24 hours</button>
+      <button type="button" data-range="7d">7 days</button>
+      <button type="button" data-range="all">All</button>
+    </div>
+    <span id="rangeInfo" class="rangeinfo"></span>
+  </div>
+
+  <div id="notice" class="notice" hidden></div>
+
+  <section class="kpis">
+    <article class="card kpi">
+      <div class="top">
+        <span class="label">Temperature</span>
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg></span>
+      </div>
+      <div class="val"><span id="v-temp">—</span><small>°C</small></div>
+      <div id="c-temp"></div>
+      <div class="stats"><div>Min<b id="mn-temp">—</b></div><div>Average<b id="av-temp">—</b></div><div>Max<b id="mx-temp">—</b></div></div>
+    </article>
+    <article class="card kpi hum">
+      <div class="top">
+        <span class="label">Humidity</span>
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></span>
+      </div>
+      <div class="val"><span id="v-hum">—</span><small>%</small></div>
+      <div id="c-hum"></div>
+      <div class="stats"><div>Min<b id="mn-hum">—</b></div><div>Average<b id="av-hum">—</b></div><div>Max<b id="mx-hum">—</b></div></div>
+    </article>
+    <article class="card kpi press">
+      <div class="top">
+        <span class="label">Atmospheric pressure</span>
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 18.4A9 9 0 1 1 18.4 18.4"/><path d="M12 12l3.5-3.5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
+      </div>
+      <div class="val"><span id="v-press">—</span><small>hPa</small></div>
+      <div id="c-press"></div>
+      <div class="stats"><div>Min<b id="mn-press">—</b></div><div>Average<b id="av-press">—</b></div><div>Max<b id="mx-press">—</b></div></div>
+    </article>
+  </section>
+
+  <section class="gauges">
+    <article class="card gauge">
+      <div class="head"><div><h2>Temperature gauge</h2><p>−20 to 50 °C</p></div></div>
+      <div class="gbox"><canvas id="gTemp"></canvas>
+        <div class="gval"><b id="g-temp">—</b><span>°C</span></div>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+      <div class="gends"><span>−20</span><span>50</span></div>
+    </article>
+    <article class="card gauge">
+      <div class="head"><div><h2>Humidity gauge</h2><p>0 to 100 %</p></div></div>
+      <div class="gbox"><canvas id="gHum"></canvas>
+        <div class="gval"><b id="g-hum">—</b><span>%</span></div>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+      <div class="gends"><span>0</span><span>100</span></div>
+    </article>
+    <article class="card gauge">
+      <div class="head"><div><h2>Pressure gauge</h2><p>950 to 1050 hPa</p></div></div>
+      <div class="gbox"><canvas id="gPress"></canvas>
+        <div class="gval"><b id="g-press">—</b><span>hPa</span></div>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+      <div class="gends"><span>950</span><span>1050</span></div>
+    </article>
+  </section>
+
+  <section class="charts">
+    <article class="card s8">
+      <div class="head">
+        <div><h2>Temperature and humidity over time</h2><p>Temperature on the left axis, humidity on the right. Hover for values.</p></div>
+        <div class="legend">
+          <button type="button" data-s="temp" aria-pressed="true"><i style="background:#ff6b3d"></i>Temperature</button>
+          <button type="button" data-s="hum" aria-pressed="true"><i style="background:#14a3c7"></i>Humidity</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chClimate"></canvas>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17l5-5 4 4 8-8"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+    </article>
+    <article class="card s4">
+      <div class="head"><div><h2>Pressure over time</h2><p>Atmospheric pressure in hPa. Hover for values.</p></div></div>
+      <div class="chart-box"><canvas id="chPress"></canvas>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17l5-5 4 4 8-8"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+    </article>
+    <article class="card s6">
+      <div class="head"><div><h2>Temperature histogram</h2><p>How often each temperature band was recorded</p></div></div>
+      <div class="chart-box"><canvas id="chHist"></canvas>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+    </article>
+    <article class="card s6">
+      <div class="head"><div><h2>Temperature vs humidity</h2><p>Each point is one reading</p></div></div>
+      <div class="chart-box"><canvas id="chScatter"></canvas>
+        <div class="wait" data-wait><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="15" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="17" cy="13" r="2"/></svg><b>Waiting for sensor data</b><small></small></div>
+      </div>
+    </article>
+  </section>
+
+  <footer>Times are shown in your local time zone. Readings are kept in this browser as they arrive.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= Configuration ================= */
+const DEFAULT_ENDPOINT = './weather_data.json';
+const POLL_MS = 60000;
+const MAX_STORED = 20000;
+const MAX_POINTS = 800;
+const RANGES = {'1h':3600e3,'6h':6*3600e3,'24h':864e5,'7d':7*864e5,'all':null};
+const C = {temp:'#ff6b3d', hum:'#14a3c7', press:'#7a5af8', grid:'#edf1f7', text:'#6b7392', ink:'#1d2340'};
+const CHART_FILL = 'rgba(122,90,248,0.14)';
+const GAUGE = {temp:{min:-20,max:50,color:C.temp}, hum:{min:0,max:100,color:C.hum}, press:{min:950,max:1050,color:C.press}};
+const KEYS = {
+  ts:['timestamp','time','datetime','date','ts'],
+  temp:['temperaturec','temperature','temp','tempc'],
+  press:['pressurehpa','pressure','press'],
+  hum:['humidity','humiditypct','rh']
+};
+const FONT = "'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif";
+
+const state = {
+  readings:[], endpoint:DEFAULT_ENDPOINT, range:'24h', status:'loading', error:'',
+  busy:false, nextAt:null, skipped:0, hidden:{temp:false, hum:false}
+};
+const $ = id => document.getElementById(id);
+
+/* ================= Storage ================= */
+function loadStored(){
+  try{
+    state.endpoint = localStorage.getItem('wx.endpoint') || DEFAULT_ENDPOINT;
+    const raw = localStorage.getItem('wx.readings');
+    if (raw) state.readings = JSON.parse(raw).filter(r => r && Number.isFinite(r.t));
+  }catch(e){ state.endpoint = DEFAULT_ENDPOINT; }
+}
+function persist(){
+  try{ localStorage.setItem('wx.readings', JSON.stringify(state.readings)); }catch(e){}
+}
+
+/* ================= Parsing ================= */
+function field(obj, names){
+  const map = {};
+  for (const k of Object.keys(obj)) map[k.toLowerCase().replace(/[^a-z]/g,'')] = obj[k];
+  for (const n of names) if (map[n] !== undefined && map[n] !== null && map[n] !== '') return map[n];
+  return undefined;
+}
+function toMs(v){
+  if (v === undefined) return NaN;
+  const s = String(v).trim();
+  if (typeof v === 'number' || /^\d+(\.\d+)?$/.test(s)){
+    const n = Number(s); return n < 1e11 ? n*1000 : n;
+  }
+  return Date.parse(s.replace(/^(\d{4}-\d{2}-\d{2}) /, '$1T'));
+}
+function toNum(v){
+  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : NaN;
+}
+function records(json){
+  if (Array.isArray(json)) return json;
+  if (json && typeof json === 'object'){
+    for (const k of ['readings','data','items','records','rows']) if (Array.isArray(json[k])) return json[k];
+    return [json];
+  }
+  return [];
+}
+function parse(json){
+  const rows = []; let skipped = 0;
+  for (const r of records(json)){
+    if (!r || typeof r !== 'object'){ skipped++; continue; }
+    const t = toMs(field(r, KEYS.ts));
+    const temp = toNum(field(r, KEYS.temp));
+    const press = toNum(field(r, KEYS.press));
+    const hum = toNum(field(r, KEYS.hum));
+    if ([t,temp,press,hum].every(Number.isFinite)) rows.push({t, temp, press, hum});
+    else skipped++;
+  }
+  return {rows, skipped};
+}
+function merge(a, b){
+  const m = new Map();
+  for (const r of a) m.set(r.t, r);
+  for (const r of b) m.set(r.t, r);
+  return [...m.values()].sort((x,y) => x.t - y.t).slice(-MAX_STORED);
+}
+
+/* ================= Network ================= */
+async function refresh(){
+  if (state.busy) return;
+  state.busy = true; state.status = 'loading'; render();
+  const url = state.endpoint || DEFAULT_ENDPOINT;
+  try{
+    const res = await fetch(url, {cache:'no-store'});
+    if (res.status === 404) throw new Error('weather_data.json was not found next to this page.');
+    if (!res.ok) throw new Error(`The data file replied with HTTP ${res.status}.`);
+    let json;
+    try { json = await res.json(); }
+    catch(e){ throw new Error('The data file is not valid JSON yet.'); }
+    const {rows, skipped} = parse(json);
+    if (!rows.length) throw new Error('No complete readings found. Each reading needs Timestamp, Temperature (C), Pressure (hPa) and Humidity (%).');
+    state.readings = merge([], rows);
+    state.skipped = skipped;
+    persist();
+    state.status = 'ok'; state.error = '';
+  }catch(err){
+    state.status = 'error';
+    if (err instanceof TypeError){
+      state.error = location.protocol === 'file:'
+        ? 'Open this page through a local web server (see the Sensor data source panel), so it can read weather_data.json.'
+        : 'Could not read weather_data.json. Check that the file sits in the same folder as this page.';
+    } else {
+      state.error = err.message;
+    }
+  }finally{
+    state.busy = false;
+    state.nextAt = Date.now() + POLL_MS;
+    render();
+  }
+}
+
+/* ================= Derived values ================= */
+function windowed(){
+  if (!state.readings.length) return [];
+  const span = RANGES[state.range];
+  if (!span) return state.readings;
+  const anchor = state.readings[state.readings.length-1].t;
+  return state.readings.filter(r => r.t >= anchor - span);
+}
+function stats(rows, key){
+  if (!rows.length) return null;
+  let min = Infinity, max = -Infinity, sum = 0;
+  for (const r of rows){ const v = r[key]; if (v < min) min = v; if (v > max) max = v; sum += v; }
+  return {min, max, avg: sum / rows.length};
+}
+const fmtTime = t => new Date(t).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+const fmtDate = t => new Date(t).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const f1 = v => v.toFixed(1);
+const ICON = {
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9A5.5 5.5 0 1 1 17.5 19z"/></svg>',
+  drop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.3 6 11a6 6 0 0 1-12 0c0-4.7 6-11 6-11z"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>',
+  flat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>'
+};
+function tempCondition(v){
+  if (v < 10) return ['Cold','cloud'];
+  if (v < 18) return ['Cool','cloud'];
+  if (v < 26) return ['Comfortable','sun'];
+  if (v < 32) return ['Warm','sun'];
+  return ['Hot','sun'];
+}
+function humCondition(v){
+  if (v < 30) return 'Dry air';
+  if (v < 60) return 'Comfortable';
+  if (v < 80) return 'Humid';
+  return 'Very humid';
+}
+function pressureTrend(all){
+  if (all.length < 2) return null;
+  const last = all[all.length-1];
+  const target = last.t - 3600e3;
+  let prev = null;
+  for (let i = all.length-2; i >= 0; i--){ if (all[i].t <= target){ prev = all[i]; break; } }
+  if (!prev) return null;
+  const d = last.press - prev.press;
+  return d >= 0.5 ? ['Rising','up'] : d <= -0.5 ? ['Falling','down'] : ['Steady','flat'];
+}
+
+/* ================= Canvas helpers ================= */
+function setupCanvas(cv){
+  const r = cv.getBoundingClientRect();
+  const w = r.width, h = r.height;
+  if (w < 20 || h < 20) return null;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const bw = Math.round(w*dpr), bh = Math.round(h*dpr);
+  if (cv.width !== bw || cv.height !== bh){ cv.width = bw; cv.height = bh; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  return {ctx, w, h};
+}
+function niceStep(span, n){
+  const raw = span / n;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  const m = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10;
+  return m * p;
+}
+function scale(min, max, n){
+  if (!(max > min)) max = min + 1;
+  const s = niceStep(max - min, n);
+  const lo = Math.floor(min / s) * s, hi = Math.ceil(max / s) * s;
+  const ticks = [];
+  for (let k = 0; lo + k*s <= hi + s*1e-9; k++) ticks.push(Math.round((lo + k*s)/s)*s);
+  return {min:lo, max:hi, ticks, step:s};
+}
+function extent(arrs){
+  let lo = Infinity, hi = -Infinity;
+  for (const a of arrs) for (const v of a){ if (v < lo) lo = v; if (v > hi) hi = v; }
+  return isFinite(lo) ? [lo, hi] : null;
+}
+const fmtTick = (v, step) => v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
+function rr(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+function tip(ctx, x, y, w, h, title, lines){
+  ctx.save();
+  ctx.font = '600 12px ' + FONT;
+  let tw = ctx.measureText(title).width;
+  ctx.font = '12px ' + FONT;
+  for (const l of lines) tw = Math.max(tw, ctx.measureText(l.t).width + 16);
+  const p = 10, lh = 18;
+  const bw = tw + p*2, bh = p*2 + lh*(lines.length + 1);
+  let bx = x + 14; if (bx + bw > w - 4) bx = x - 14 - bw; bx = Math.max(4, bx);
+  const by = Math.min(Math.max(4, y), h - bh - 4);
+  ctx.fillStyle = 'rgba(29,35,64,0.94)';
+  rr(ctx, bx, by, bw, bh, 10); ctx.fill();
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.font = '600 12px ' + FONT; ctx.fillStyle = '#ffffff';
+  ctx.fillText(title, bx + p, by + p);
+  ctx.font = '12px ' + FONT;
+  lines.forEach((l, i) => {
+    const yy = by + p + lh*(i+1);
+    ctx.fillStyle = l.c || '#ffffff';
+    ctx.beginPath(); ctx.arc(bx + p + 4, yy + 6, 4, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(l.t, bx + p + 14, yy);
+  });
+  ctx.restore();
+}
+function bind(cv, set){
+  const move = e => {
+    const r = cv.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    set(t.clientX - r.left, t.clientY - r.top);
+  };
+  const off = () => set(null, null);
+  cv.addEventListener('mousemove', move);
+  cv.addEventListener('mouseleave', off);
+  cv.addEventListener('touchstart', move, {passive:true});
+  cv.addEventListener('touchmove', move, {passive:true});
+  cv.addEventListener('touchend', off);
+}
+function watch(cv, fn){ new ResizeObserver(() => fn()).observe(cv); }
+
+/* ================= Line chart (time series, optional right axis) ================= */
+function lineChart(cv, opts){
+  const L = {times:[], series:[], hx:null, xFmt:fmtDate};
+  L.set = (times, series, xFmt) => { L.times = times; L.series = series; if (xFmt) L.xFmt = xFmt; L.draw(); };
+  L.draw = () => {
+    const g = setupCanvas(cv); if (!g) return;
+    const {ctx, w, h} = g, n = L.times.length;
+    if (!n) return;
+    const hasR = L.series.some(s => s.axis === 'R');
+    const pad = {l:54, r: hasR ? 54 : 18, t:16, b:30};
+    const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+    if (pw < 40 || ph < 40) return;
+    const t0 = L.times[0], t1 = L.times[n-1];
+    const X = t => t1 > t0 ? pad.l + (t - t0) / (t1 - t0) * pw : pad.l + pw/2;
+    const scaleFor = axis => {
+      const ss = L.series.filter(s => s.axis === axis);
+      if (!ss.length) return null;
+      if (opts.fixed && opts.fixed[axis]) return scale(opts.fixed[axis][0], opts.fixed[axis][1], 5);
+      const e = extent(ss.map(s => s.values));
+      return scale(e[0], e[1], 5);
+    };
+    const SL = scaleFor('L'), SR = scaleFor('R');
+    const grid = SL || SR;
+    const Y = (v, S) => pad.t + ph - (v - S.min) / (S.max - S.min) * ph;
+
+    ctx.font = '12px ' + FONT; ctx.lineWidth = 1;
+    for (const tk of grid.ticks){
+      const y = Y(tk, grid);
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+    }
+    ctx.fillStyle = C.text; ctx.textBaseline = 'middle';
+    if (SL){ ctx.textAlign = 'right'; for (const tk of SL.ticks) ctx.fillText(fmtTick(tk, SL.step), pad.l - 10, Y(tk, SL)); }
+    if (SR){ ctx.textAlign = 'left'; for (const tk of SR.ticks) ctx.fillText(fmtTick(tk, SR.step), pad.l + pw + 10, Y(tk, SR)); }
+
+    const m = Math.max(1, Math.min(n, Math.floor(pw / 120)));
+    ctx.textBaseline = 'top';
+    for (let k = 0; k < m; k++){
+      const i = m === 1 ? 0 : Math.round(k * (n-1) / (m-1));
+      ctx.textAlign = k === 0 ? 'left' : k === m-1 ? 'right' : 'center';
+      ctx.fillText(L.xFmt(L.times[i]), X(L.times[i]), pad.t + ph + 10);
+    }
+
+    const trace = (s, S) => {
+      ctx.beginPath();
+      for (let i = 0; i < n; i++){
+        const x = X(L.times[i]), y = Y(s.values[i], S);
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+    };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const s of L.series){
+      if (s.hidden) continue;
+      const S = s.axis === 'R' ? SR : SL;
+      if (!S) continue;
+      if (n === 1){
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(X(t0), Y(s.values[0], S), 4, 0, Math.PI*2); ctx.fill();
+        continue;
+      }
+      if (s.fill){
+        trace(s, S);
+        ctx.lineTo(X(t1), pad.t + ph); ctx.lineTo(X(t0), pad.t + ph); ctx.closePath();
+        ctx.fillStyle = s.fill; ctx.fill();
+      }
+      trace(s, S);
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+
+    if (L.hx != null && L.hx >= pad.l && L.hx <= pad.l + pw){
+      const i = n === 1 ? 0 : Math.min(n-1, Math.max(0, Math.round((L.hx - pad.l) / pw * (n-1))));
+      const x = X(L.times[i]);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(29,35,64,0.28)'; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+      ctx.restore();
+      const lines = [];
+      for (const s of L.series){
+        if (s.hidden) continue;
+        const S = s.axis === 'R' ? SR : SL;
+        if (!S) continue;
+        const y = Y(s.values[i], S);
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = s.color; ctx.stroke();
+        lines.push({c: s.color, t: `${s.name}: ${s.fmt(s.values[i])}`});
+      }
+      tip(ctx, x, pad.t + 6, w, h, L.xFmt(L.times[i]), lines);
+    }
+  };
+  bind(cv, x => { L.hx = x; L.draw(); });
+  watch(cv, () => L.draw());
+  return L;
+}
+
+/* ================= Bar chart (histogram) ================= */
+function barChart(cv, color){
+  const B = {labels:[], counts:[], hx:null};
+  B.set = (labels, counts) => { B.labels = labels; B.counts = counts; B.draw(); };
+  B.draw = () => {
+    const g = setupCanvas(cv); if (!g) return;
+    const {ctx, w, h} = g, n = B.counts.length;
+    if (!n) return;
+    const pad = {l:44, r:14, t:16, b:44};
+    const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+    if (pw < 40 || ph < 40) return;
+    let mx = 0; for (const c of B.counts) if (c > mx) mx = c;
+    const S = scale(0, Math.max(1, mx), 4);
+    const Y = v => pad.t + ph - (v - S.min) / (S.max - S.min) * ph;
+    const base = pad.t + ph;
+    ctx.font = '12px ' + FONT; ctx.lineWidth = 1;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const tk of S.ticks){
+      const y = Y(tk);
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+      ctx.fillStyle = C.text; ctx.fillText(String(tk), pad.l - 8, y);
+    }
+    const slot = pw / n, bw = Math.max(2, Math.min(56, slot * 0.72));
+    const hover = (B.hx != null && B.hx >= pad.l && B.hx <= pad.l + pw) ? Math.floor((B.hx - pad.l) / slot) : -1;
+    for (let i = 0; i < n; i++){
+      if (!B.counts[i]) continue;
+      const x = pad.l + i*slot + (slot - bw)/2, y = Y(B.counts[i]);
+      const r = Math.min(6, bw/2, base - y);
+      ctx.beginPath();
+      ctx.moveTo(x, base); ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r); ctx.lineTo(x + bw - r, y);
+      ctx.arcTo(x + bw, y, x + bw, y + r, r); ctx.lineTo(x + bw, base); ctx.closePath();
+      ctx.fillStyle = i === hover ? '#e5552a' : color; ctx.fill();
+    }
+    ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const maxL = Math.max(1, Math.floor(pw / 74)), step = Math.ceil(n / maxL);
+    for (let i = 0; i < n; i += step) ctx.fillText(B.labels[i], pad.l + i*slot + slot/2, base + 8);
+    ctx.fillText('Temperature band (°C)', pad.l + pw/2, h - 18);
+    if (hover >= 0 && hover < n){
+      tip(ctx, pad.l + hover*slot + slot/2, pad.t + 6, w, h, B.labels[hover] + ' °C', [{c:color, t: B.counts[hover] + (B.counts[hover] === 1 ? ' reading' : ' readings')}]);
+    }
+  };
+  bind(cv, x => { B.hx = x; B.draw(); });
+  watch(cv, () => B.draw());
+  return B;
+}
+
+/* ================= Scatter plot ================= */
+function scatterChart(cv, color){
+  const P = {pts:[], hx:null, hy:null};
+  P.set = pts => { P.pts = pts; P.draw(); };
+  P.draw = () => {
+    const g = setupCanvas(cv); if (!g) return;
+    const {ctx, w, h} = g;
+    if (!P.pts.length) return;
+    const pad = {l:48, r:18, t:16, b:44};
+    const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+    if (pw < 40 || ph < 40) return;
+    let lo = Infinity, hi = -Infinity;
+    for (const p of P.pts){ if (p.y < lo) lo = p.y; if (p.y > hi) hi = p.y; }
+    const S = scale(lo, hi, 5);
+    const X = v => pad.l + v/100 * pw;
+    const Y = v => pad.t + ph - (v - S.min) / (S.max - S.min) * ph;
+    ctx.font = '12px ' + FONT; ctx.lineWidth = 1;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const tk of S.ticks){
+      const y = Y(tk);
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+      ctx.fillStyle = C.text; ctx.fillText(fmtTick(tk, S.step), pad.l - 8, y);
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = C.text;
+    for (let v = 0; v <= 100; v += 20) ctx.fillText(String(v), X(v), pad.t + ph + 8);
+    ctx.fillText('Humidity (%)', pad.l + pw/2, h - 18);
+    ctx.fillStyle = 'rgba(20,163,199,0.5)';
+    for (const p of P.pts){ ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 3.5, 0, Math.PI*2); ctx.fill(); }
+    if (P.hx != null){
+      let best = -1, bd = 144;
+      P.pts.forEach((p, i) => {
+        const dx = X(p.x) - P.hx, dy = Y(p.y) - P.hy, d = dx*dx + dy*dy;
+        if (d < bd){ bd = d; best = i; }
+      });
+      if (best >= 0){
+        const p = P.pts[best], x = X(p.x), y = Y(p.y);
+        ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI*2);
+        ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+        tip(ctx, x, y - 10, w, h, `Temperature ${p.y.toFixed(1)} °C`, [{c:color, t:`Humidity ${p.x.toFixed(1)} %`}]);
+      }
+    }
+  };
+  bind(cv, (x, y) => { P.hx = x; P.hy = y; P.draw(); });
+  watch(cv, () => P.draw());
+  return P;
+}
+
+/* ================= Gauge (half dial, animated) ================= */
+function gauge(cv, color){
+  const G = {cur:0, target:0, raf:0};
+  const paint = () => {
+    const g = setupCanvas(cv); if (!g) return;
+    const {ctx, w, h} = g;
+    const cx = w/2, cy = h*0.8;
+    const r = Math.min(w*0.42, h*0.66);
+    const lw = Math.max(12, r*0.2);
+    ctx.lineCap = 'round'; ctx.lineWidth = lw;
+    ctx.strokeStyle = C.grid;
+    ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 2*Math.PI); ctx.stroke();
+    if (G.cur > 0.001){
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, Math.PI + G.cur*Math.PI); ctx.stroke();
+    }
+  };
+  const step = () => {
+    G.cur += (G.target - G.cur) * 0.14;
+    if (Math.abs(G.target - G.cur) < 0.002) G.cur = G.target;
+    paint();
+    G.raf = G.cur !== G.target ? requestAnimationFrame(step) : 0;
+  };
+  G.set = frac => { G.target = frac; if (!G.raf) G.raf = requestAnimationFrame(step); };
+  paint();
+  watch(cv, paint);
+  return G;
+}
+
+/* ================= Rendering ================= */
+const gauges = {};
+const charts = {};
+const STATUS_TEXT = {loading:'Connecting…', ok:'Connected · live', stale:'Connected · waiting for new readings', error:'Disconnected'};
+function isStale(){
+  const last = state.readings[state.readings.length-1];
+  return state.status === 'ok' && last && Date.now() - last.t > 150000;
+}
+function renderStatus(){
+  const pill = $('status');
+  const displayState = isStale() ? 'stale' : state.status;
+  pill.dataset.state = displayState;
+  pill.querySelector('span').textContent = STATUS_TEXT[displayState];
+  const btn = $('refresh');
+  btn.disabled = state.busy;
+  btn.textContent = state.busy ? 'Refreshing…' : 'Refresh now';
+}
+function renderNotice(){
+  const n = $('notice');
+  const last = state.readings[state.readings.length-1];
+  let msg = '', kind = 'info';
+  if (state.status === 'error'){
+    kind = 'error';
+    msg = state.error + (last ? ` Showing the last readings received (${fmtDate(last.t)}).` : ' Waiting for sensor data.');
+  } else if (state.status === 'loading' && !last){
+    msg = 'Waiting for sensor data.';
+  } else if (isStale()){
+    msg = 'No recent sensor readings. Check that the CSV logger and JSON generator are still running.';
+  } else if (state.skipped){
+    msg = `${state.skipped} incomplete row${state.skipped > 1 ? 's were' : ' was'} skipped in the last response.`;
+  }
+  n.hidden = !msg;
+  n.dataset.kind = kind;
+  n.textContent = msg;
+}
+function renderKPIs(all, win){
+  const last = all[all.length-1];
+  const trend = pressureTrend(all);
+  const cond = last ? {temp: tempCondition(last.temp), hum: humCondition(last.hum), press: trend} : {};
+  for (const key of ['temp','hum','press']){
+    $('v-'+key).textContent = last ? f1(last[key]) : '—';
+    const s = stats(win, key);
+    $('mn-'+key).textContent = s ? f1(s.min) : '—';
+    $('av-'+key).textContent = s ? f1(s.avg) : '—';
+    $('mx-'+key).textContent = s ? f1(s.max) : '—';
+    const box = $('c-'+key);
+    if (!last){
+      box.className = 'waitline'; box.textContent = 'Waiting for sensor data';
+    } else {
+      let label, icon;
+      if (key === 'temp'){ label = cond.temp[0]; icon = ICON[cond.temp[1]]; }
+      else if (key === 'hum'){ label = cond.hum; icon = ICON.drop; }
+      else if (trend){ label = trend[0]; icon = ICON[trend[1]]; }
+      else { label = 'Not enough history'; icon = ICON.flat; }
+      box.className = ''; box.innerHTML = `<span class="chip">${icon}${label}</span>`;
+    }
+  }
+}
+function renderGauges(all){
+  const last = all[all.length-1];
+  for (const key of ['temp','hum','press']){
+    const g = GAUGE[key], v = last ? last[key] : null;
+    $('g-'+key).textContent = v === null ? '—' : f1(v);
+    const frac = v === null ? 0 : Math.min(1, Math.max(0, (v - g.min) / (g.max - g.min)));
+    gauges[key].set(frac);
+  }
+}
+function downsample(rows, max){
+  const step = Math.max(1, Math.ceil(rows.length / max));
+  return rows.filter((_, i) => i % step === 0 || i === rows.length - 1);
+}
+function histogram(rows){
+  if (!rows.length) return {labels:[], counts:[]};
+  let lo = Infinity, hi = -Infinity;
+  for (const r of rows){ if (r.temp < lo) lo = r.temp; if (r.temp > hi) hi = r.temp; }
+  const span = hi - lo;
+  const bw = span <= 5 ? 0.5 : span <= 20 ? 1 : span <= 60 ? 2 : 5;
+  const start = Math.floor(lo / bw) * bw;
+  const n = Math.max(1, Math.floor((hi - start) / bw) + 1);
+  const counts = new Array(n).fill(0);
+  for (const r of rows) counts[Math.min(n-1, Math.floor((r.temp - start) / bw))]++;
+  const dp = bw < 1 ? 1 : 0;
+  const labels = counts.map((_, i) => (start + i*bw).toFixed(dp) + '–' + (start + (i+1)*bw).toFixed(dp));
+  return {labels, counts};
+}
+function renderCharts(win){
+  const timeOnly = state.range === '1h' || state.range === '6h';
+  const xFmt = timeOnly ? fmtTime : fmtDate;
+  const pts = downsample(win, MAX_POINTS);
+  const times = pts.map(r => r.t);
+  charts.climate.set(times, [
+    {name:'Temperature (°C)', color:C.temp, axis:'L', values:pts.map(r => r.temp), fmt:v => v.toFixed(1)+' °C', hidden:state.hidden.temp},
+    {name:'Humidity (%)', color:C.hum, axis:'R', values:pts.map(r => r.hum), fmt:v => v.toFixed(1)+' %', hidden:state.hidden.hum}
+  ], xFmt);
+  charts.press.set(times, [
+    {name:'Pressure (hPa)', color:C.press, axis:'L', fill:CHART_FILL, values:pts.map(r => r.press), fmt:v => v.toFixed(1)+' hPa'}
+  ], xFmt);
+  const h = histogram(win);
+  charts.hist.set(h.labels, h.counts);
+  charts.scatter.set(downsample(win, 1500).map(r => ({x:r.hum, y:r.temp})));
+}
+function renderEmpty(all, win){
+  const note = state.status === 'error' ? 'The dashboard will try again automatically every 60 seconds.'
+    : 'The dashboard reads weather_data.json every 60 seconds.';
+  document.querySelectorAll('[data-wait]').forEach(w => {
+    const none = all.length === 0;
+    w.hidden = !(none || win.length === 0);
+    w.querySelector('b').textContent = none ? 'Waiting for sensor data' : 'No readings in this time range';
+    w.querySelector('small').textContent = none ? note : 'Choose a wider time range to see earlier readings.';
+  });
+}
+function renderRange(){
+  document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === state.range)));
+  document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(!state.hidden[b.dataset.s])));
+}
+function updateCountdown(){
+  const el = $('countdown');
+  if (state.busy) el.textContent = 'Now';
+  else if (!state.nextAt) el.textContent = '—';
+  else el.textContent = Math.max(0, Math.ceil((state.nextAt - Date.now()) / 1000)) + 's';
+}
+function render(){
+  const all = state.readings, win = windowed(), last = all[all.length-1];
+  renderStatus(); renderNotice(); renderRange();
+  $('latestTs').textContent = last ? fmtDate(last.t) : '—';
+  $('total').textContent = all.length.toLocaleString('en-GB');
+  $('rangeInfo').textContent = all.length ? `${win.length.toLocaleString('en-GB')} readings in view` : '';
+  renderKPIs(all, win);
+  renderGauges(all);
+  renderCharts(win);
+  renderEmpty(all, win);
+  updateCountdown();
+}
+
+/* ================= Controls ================= */
+function wire(){
+  document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => { state.range = b.dataset.range; render(); }));
+  document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.s; state.hidden[k] = !state.hidden[k]; render();
+  }));
+  $('refresh').addEventListener('click', () => refresh());
+  $('saveEndpoint').addEventListener('click', () => {
+    const v = $('endpoint').value.trim() || DEFAULT_ENDPOINT;
+    state.endpoint = v;
+    try{ localStorage.setItem('wx.endpoint', v); }catch(e){}
+    refresh();
+  });
+  $('endpoint').addEventListener('keydown', e => { if (e.key === 'Enter') $('saveEndpoint').click(); });
+}
+
+/* ================= Start ================= */
+loadStored();
+gauges.temp = gauge($('gTemp'), C.temp);
+gauges.hum = gauge($('gHum'), C.hum);
+gauges.press = gauge($('gPress'), C.press);
+charts.climate = lineChart($('chClimate'), {fixed:{R:[0,100]}});
+charts.press = lineChart($('chPress'), {});
+charts.hist = barChart($('chHist'), 'rgba(255,107,61,0.82)');
+charts.scatter = scatterChart($('chScatter'), C.hum);
+$('endpoint').value = state.endpoint;
+if (state.endpoint !== DEFAULT_ENDPOINT) $('cfg').open = true;
+wire();
+render();
+refresh();
+setInterval(() => {
+  if (!state.busy && state.nextAt && Date.now() >= state.nextAt) refresh();
+  updateCountdown();
+  renderStatus();
+  renderNotice();
+}, 1000);
+})();
+</script>
+</body>
+</html>
